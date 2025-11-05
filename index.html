@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoTrack – Smart Waste Management Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1c1b;
+    --card: #102725;
+    --accent: #4ade80;
+    --muted: #a3bfa9;
+    --white: #f5fff6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Poppins", sans-serif;
+    background: radial-gradient(circle at 10% 10%, rgba(74,222,128,0.1), transparent),
+                linear-gradient(180deg, #071713 0%, #0a211d 80%);
+    margin: 0; padding: 24px; color: var(--white);
+  }
+  h1, h2 { margin: 0; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .logo {
+    font-size: 28px; font-weight: 700; color: var(--accent);
+  }
+  main { display: grid; grid-template-columns: 1fr 300px; gap: 18px; }
+  section, aside {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .stats { display: flex; justify-content: space-around; margin-top: 16px; }
+  .stat { text-align: center; }
+  .controls {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;
+  }
+  select, input, button {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+  }
+  select, input { background: #0e2d28; color: var(--white); }
+  button {
+    background: var(--accent); color: #052e25; cursor: pointer; font-weight: 600;
+  }
+  table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+  th, td {
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding: 8px;
+    text-align: left;
+  }
+  .sidebar-section { margin-bottom: 20px; }
+  footer { text-align: center; margin-top: 18px; color: var(--muted); font-size: 13px; }
+  .fade-in { animation: fadeIn 0.6s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🌿 EcoTrack</div>
+  <div class="subtitle">Smart Waste & Recycling Tracker</div>
+</header>
+
+<main>
+  <section>
+    <h2>Waste Log</h2>
+    <div class="controls">
+      <select id="wasteType">
+        <option value="Plastic">Plastic</option>
+        <option value="Paper">Paper</option>
+        <option value="Glass">Glass</option>
+        <option value="Metal">Metal</option>
+        <option value="Organic">Organic</option>
+      </select>
+      <input id="weight" type="number" placeholder="Weight (kg)" min="0.1" step="0.1">
+      <button id="addBtn">Add Entry</button>
+      <button id="undoBtn">Undo</button>
+    </div>
+
+    <table id="logTable">
+      <thead><tr><th>Type</th><th>Weight (kg)</th><th>Points</th><th>Actions</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="stats">
+      <div class="stat">
+        <div id="totalWeight">0 kg</div>
+        <div class="muted">Total Waste</div>
+      </div>
+      <div class="stat">
+        <div id="ecoPoints">0 pts</div>
+        <div class="muted">Eco Points</div>
+      </div>
+      <div class="stat">
+        <div id="treesSaved">0</div>
+        <div class="muted">Trees Saved</div>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="sidebar-section">
+      <strong>About Project</strong>
+      <p style="font-size:14px;color:var(--muted)">
+        EcoTrack helps users record recyclable waste and track impact.
+        Data auto-updates via the Observer Pattern. Undo your last action anytime!
+      </p>
+    </div>
+
+    <div class="sidebar-section">
+      <strong>Design Patterns</strong>
+      <ul style="font-size:14px;color:var(--muted)">
+        <li><b>Observer:</b> Dashboard updates on change</li>
+        <li><b>Strategy:</b> Different reward algorithms</li>
+        <li><b>Command:</b> Undo waste log actions</li>
+      </ul>
+    </div>
+
+    <div class="sidebar-section">
+      <strong>Reward Strategy</strong>
+      <select id="strategySelect">
+        <option value="ecoPoints">Eco Points</option>
+        <option value="co2Saved">CO₂ Saved</option>
+        <option value="treeEquivalent">Tree Equivalent</option>
+      </select>
+    </div>
+  </aside>
+</main>
+
+<footer>EcoTrack © 2025 | Sustainable coding for a cleaner planet 🌎</footer>
+
+<script>
+/* ===========================
+   EcoTrack JavaScript Logic
+   =========================== */
+
+/* ---------------------------
+   Observer Pattern
+   --------------------------- */
+const wasteStore = (function() {
+  const KEY = 'ecoTrackData';
+  let data = JSON.parse(localStorage.getItem(KEY) || '[]');
+  let subs = [];
+  function notify() {
+    subs.forEach(fn => fn([...data]));
+  }
+  return {
+    subscribe(fn){ subs.push(fn); fn([...data]); },
+    add(entry){ data.push(entry); localStorage.setItem(KEY, JSON.stringify(data)); notify(); },
+    remove(index){ data.splice(index,1); localStorage.setItem(KEY, JSON.stringify(data)); notify(); },
+    getAll(){ return [...data]; },
+    clear(){ data=[]; localStorage.removeItem(KEY); notify(); }
+  };
+})();
+
+/* ---------------------------
+   Strategy Pattern
+   --------------------------- */
+const RewardStrategies = {
+  ecoPoints: (w) => w * 10,
+  co2Saved: (w) => w * 2.5,
+  treeEquivalent: (w) => w / 20
+};
+let currentStrategy = 'ecoPoints';
+
+/* ---------------------------
+   Command Pattern (Undo)
+   --------------------------- */
+const CommandManager = (function(){
+  const stack = [];
+  return {
+    execute(cmd){
+      cmd.execute();
+      stack.push(cmd);
+      if(stack.length>20) stack.shift();
+    },
+    undo(){
+      const cmd = stack.pop();
+      if(cmd && cmd.undo) cmd.undo();
+    }
+  };
+})();
+function AddCommand(entry){
+  return { execute: ()=> wasteStore.add(entry), undo: ()=> wasteStore.remove(wasteStore.getAll().length-1) };
+}
+function RemoveCommand(index, entry){
+  return { execute: ()=> wasteStore.remove(index), undo: ()=> wasteStore.add(entry) };
+}
+
+/* ---------------------------
+   UI & Calculations
+   --------------------------- */
+const logTable = document.querySelector('#logTable tbody');
+const totalWeightEl = document.getElementById('totalWeight');
+const ecoPointsEl = document.getElementById('ecoPoints');
+const treesSavedEl = document.getElementById('treesSaved');
+const wasteType = document.getElementById('wasteType');
+const weightInput = document.getElementById('weight');
+const addBtn = document.getElementById('addBtn');
+const undoBtn = document.getElementById('undoBtn');
+const strategySelect = document.getElementById('strategySelect');
+
+strategySelect.addEventListener('change', ()=>{
+  currentStrategy = strategySelect.value;
+  updateDashboard(wasteStore.getAll());
+});
+
+addBtn.addEventListener('click', ()=>{
+  const type = wasteType.value;
+  const weight = parseFloat(weightInput.value);
+  if(isNaN(weight) || weight<=0) return alert('Enter valid weight.');
+  const entry = { type, weight, timestamp: Date.now() };
+  CommandManager.execute(AddCommand(entry));
+  weightInput.value='';
+});
+
+undoBtn.addEventListener('click', ()=> CommandManager.undo());
+
+wasteStore.subscribe(updateDashboard);
+
+function updateDashboard(data){
+  logTable.innerHTML='';
+  let totalW=0, totalPts=0;
+  data.forEach((e,i)=>{
+    const pts = RewardStrategies.ecoPoints(e.weight);
+    totalW += e.weight;
+    totalPts += pts;
+    const tr = document.createElement('tr');
+    tr.classList.add('fade-in');
+    tr.innerHTML = `<td>${e.type}</td><td>${e.weight}</td><td>${pts}</td>
+                    <td><button onclick="removeEntry(${i})">Delete</button></td>`;
+    logTable.appendChild(tr);
+  });
+  totalWeightEl.innerText = totalW.toFixed(1) + " kg";
+  ecoPointsEl.innerText = RewardStrategies.ecoPoints(totalW).toFixed(0) + " pts";
+  treesSavedEl.innerText = RewardStrategies.treeEquivalent(totalW).toFixed(1);
+}
+
+window.removeEntry = function(i){
+  const data = wasteStore.getAll();
+  const entry = data[i];
+  CommandManager.execute(RemoveCommand(i, entry));
+};
+</script>
+</body>
+</html>
